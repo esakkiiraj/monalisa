@@ -1,3 +1,4 @@
+from pathlib import Path
 import numpy as np, pandas as pd, plotly.express as px, plotly.graph_objects as go, streamlit as st
 
 st.set_page_config("IPL Hawk-Eye Analytics", "🏏", layout="wide")
@@ -18,8 +19,17 @@ gate()
 # ---------- data ----------
 @st.cache_data
 def load():
-    d = pd.read_parquet("data/balls.parquet")
+    base = Path(__file__).parent / "data"
+    d = None
+    try: d = pd.read_parquet(base / "balls.parquet")
+    except Exception: pass
+    if d is None:
+        try: d = pd.read_csv(base / "balls.csv.gz", parse_dates=["date"], low_memory=False)
+        except Exception:
+            st.error("Could not read the data. Upload data/balls.csv.gz (or a valid data/balls.parquet) to your GitHub repo, in a folder named 'data' next to app.py.")
+            st.stop()
     for c in d.select_dtypes("category"): d[c] = d[c].astype(str).replace("nan", np.nan)
+    for c in ["batsman_is_rhb", "bowler_is_rhb"]: d[c] = d[c].astype(str)
     d["faced"] = 1 - d.is_wide
     out = ~d.wicket_type.isin(["Run Out", "Retired Hurt", "Retired out", "Obstructing the Field"]) & (d.is_wicket == 1)
     d["bat_out"] = out.astype(int)
